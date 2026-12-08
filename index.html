@@ -749,15 +749,23 @@
 
         function getCountryOptions(query = '') {
             const q = String(query || '').trim().toLowerCase();
-            const rows = [...(TAXONOMY.region || [])];
+            const rows = [...(TAXONOMY.region || [])].map(r => {
+                const abbr = String(r.abbreviation || '').trim().toLowerCase();
+                const name = String(r.display_name || '').trim();
+                if (abbr === 'mc' || name.toLowerCase() === 'multiple countries') {
+                    return { ...r, display_name: name || 'Multiple Countries', abbreviation: 'multi' };
+                }
+                return r;
+            });
+
             const hasMultiCountries = rows.some(
-                r => String(r.abbreviation || '').trim().toLowerCase() === 'mc'
+                r => String(r.abbreviation || '').trim().toLowerCase() === 'multi'
                     || String(r.display_name || '').trim().toLowerCase() === 'multiple countries'
             );
 
             const combined = hasMultiCountries
                 ? rows
-                : [{ display_name: 'Multiple Countries', abbreviation: 'mc' }, ...rows];
+                : [{ display_name: 'Multiple Countries', abbreviation: 'multi' }, ...rows];
 
             if (!q) return combined;
             return combined.filter(
