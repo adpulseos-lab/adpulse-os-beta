@@ -385,6 +385,14 @@
                                 <span id="preview-lang" class="text-[11px] ap-code mt-1 block font-mono">URL code: —</span>
                             </div>
                         </div>
+
+                        <div class="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--border-subtle);">
+                            <p id="builderSaveStatus" class="text-xs ap-text-muted min-h-[1rem]">Type new values in Brand, Source / Vendor, Product, Sub-Product, Placement, Objective, or Journey and click Save Variables to store them.</p>
+                            <button type="button" id="saveBuilderVariablesBtn" onclick="saveEnteredBuilderVariables()"
+                                class="px-4 py-2 rounded-lg ap-subtle ap-hover border ap-code text-xs sm:text-sm font-semibold transition-colors cursor-pointer shrink-0" style="border-color: var(--border-strong);">
+                                Save Variables
+                            </button>
+                        </div>
                     </section>
 
                     <!-- CREATIVE ASSETS -->
@@ -806,7 +814,7 @@
             } else if (trimmed && DYNAMIC_ADD_FIELDS.has(field)) {
                 const liveCode = abbreviate4PlusDigits(trimmed).toLowerCase();
                 document.getElementById(`f-${field}`).value = '';
-                document.getElementById(`preview-${field}`).textContent = `URL code: ${liveCode} (click "+ Save" below to store)`;
+                document.getElementById(`preview-${field}`).textContent = `URL code: ${liveCode} (click Save Variables below to store)`;
             } else {
                 document.getElementById(`f-${field}`).value = '';
                 document.getElementById(`preview-${field}`).textContent = 'URL code: —';
@@ -819,6 +827,109 @@
                 : (TAXONOMY[field] || []);
             renderComboList(field, matches, trimmed);
             document.getElementById(`list-${field}`).classList.remove('hidden');
+            renderAllOutputs();
+        }
+
+        async function saveEnteredBuilderVariables() {
+            const statusEl = document.getElementById('builderSaveStatus');
+            const btn = document.getElementById('saveBuilderVariablesBtn');
+
+            if (!activeUser || !activeDomain) {
+                if (statusEl) {
+                    statusEl.textContent = 'Sign in first to save custom variables.';
+                    statusEl.className = 'text-xs ap-danger min-h-[1rem]';
+                }
+                return;
+            }
+
+            const pending = [];
+            for (const field of DYNAMIC_ADD_FIELDS) {
+                const inputEl = document.getElementById(`search-${field}`);
+                const hiddenEl = document.getElementById(`f-${field}`);
+                const rawName = (inputEl?.value || '').trim();
+                if (!rawName) continue;
+
+                const existing = (TAXONOMY[field] || []).find(
+                    item => String(item.display_name || '').trim().toLowerCase() === rawName.toLowerCase()
+                );
+
+                if (existing) {
+                    const code = String(existing.abbreviation || '').toLowerCase();
+                    if (hiddenEl) hiddenEl.value = code;
+                    const prevEl = document.getElementById(`preview-${field}`);
+                    if (prevEl) prevEl.textContent = `URL code: ${code}`;
+                    continue;
+                }
+
+                const abbr = abbreviate4PlusDigits(rawName).toLowerCase();
+                pending.push({
+                    field,
+                    displayName: rawName,
+                    abbreviation: abbr
+                });
+            }
+
+            if (!pending.length) {
+                if (statusEl) {
+                    statusEl.textContent = 'No new variables to save.';
+                    statusEl.className = 'text-xs ap-text-muted min-h-[1rem]';
+                }
+                renderAllOutputs();
+                return;
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Saving...';
+            }
+            if (statusEl) {
+                statusEl.textContent = `Saving ${pending.length} variable(s) for ${activeDomain}...`;
+                statusEl.className = 'text-xs ap-text-muted min-h-[1rem]';
+            }
+
+            const savedLabels = [];
+            const errors = [];
+
+            for (const item of pending) {
+                const { data, error } = await supabaseClient
+                    .from('controlled_vocab')
+                    .insert({
+                        category: item.field,
+                        display_name: item.displayName,
+                        abbreviation: item.abbreviation,
+                        is_locked_dropdown: false,
+                        created_by_domain: activeDomain
+                    })
+                    .select()
+                    .single();
+
+                if (error) {
+                    errors.push(`${item.field} ("${item.displayName}"): ${error.message}`);
+                } else if (data) {
+                    TAXONOMY[item.field].unshift(data);
+                    selectComboItem(item.field, data.display_name, String(data.abbreviation || '').toLowerCase(), false);
+                    savedLabels.push(`${data.display_name} (${String(data.abbreviation || '').toLowerCase()})`);
+                }
+            }
+
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Save Variables';
+            }
+
+            if (statusEl) {
+                if (errors.length && !savedLabels.length) {
+                    statusEl.textContent = `Save failed: ${errors.join(' • ')}`;
+                    statusEl.className = 'text-xs ap-danger min-h-[1rem]';
+                } else if (errors.length) {
+                    statusEl.textContent = `Saved ${savedLabels.join(', ')}. Failed: ${errors.join(' • ')}`;
+                    statusEl.className = 'text-xs ap-warn min-h-[1rem]';
+                } else {
+                    statusEl.textContent = `Saved ${savedLabels.join(', ')} to ${activeDomain}.`;
+                    statusEl.className = 'text-xs ap-code min-h-[1rem]';
+                }
+            }
+
             renderAllOutputs();
         }
 
