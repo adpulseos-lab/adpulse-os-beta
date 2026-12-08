@@ -9,7 +9,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <style>
-        /* Theme Variables: Dark (Default Slate/Emerald) & Daylight Light Mode */
         :root,
         html[data-mode="dark"] {
             --bg-app: #020617;
@@ -113,7 +112,6 @@
                 <p id="authGateSubtitle" class="text-xs ap-text-muted">Access is restricted to approved beta emails. Users on the same email domain share custom taxonomies and campaign history.</p>
             </div>
 
-            <!-- 1. SIGN IN FORM -->
             <form id="loginForm" onsubmit="handleSignIn(event)" class="space-y-4">
                 <div>
                     <label class="block text-xs ap-text-muted mb-1">Work / Beta Email</label>
@@ -138,7 +136,6 @@
                 <p id="loginError" class="text-xs ap-danger min-h-[1rem]"></p>
             </form>
 
-            <!-- 2. FORGOT PASSWORD FORM -->
             <form id="forgotPasswordForm" onsubmit="handleForgotPassword(event)" class="space-y-4 hidden">
                 <div>
                     <label class="block text-xs ap-text-muted mb-1">Work / Beta Email</label>
@@ -158,7 +155,6 @@
                 <p id="forgotStatus" class="text-xs min-h-[1rem]"></p>
             </form>
 
-            <!-- 3. SET NEW PASSWORD FORM (AFTER CLICKING RECOVERY LINK) -->
             <form id="updatePasswordForm" onsubmit="handleUpdatePassword(event)" class="space-y-4 hidden">
                 <div>
                     <label class="block text-xs ap-text-muted mb-1">New Password (min. 8 characters)</label>
@@ -240,7 +236,7 @@
                         <div class="border-b pb-4" style="border-color: var(--border-subtle);">
                             <h1 class="text-xl font-bold tracking-tight">Campaign Builder</h1>
                             <p class="text-xs ap-text-muted">
-                                All fields are mandatory. <span class="ap-text-secondary font-medium">Brand, Source / Vendor, Product, Sub-Product, Placement, Objective, and Journey</span> can be added on the fly and are scoped to your email domain (<span id="builderDomainInline" class="font-mono ap-code">—</span>).
+                                <span class="ap-text-secondary font-medium">Brand, Source / Vendor, Product, Sub-Product, Placement, Objective, and Journey</span> can be added on the fly and are scoped to your email domain (<span id="builderDomainInline" class="font-mono ap-code">—</span>).
                             </p>
                         </div>
 
@@ -259,7 +255,6 @@
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            <!-- DOMAIN-SCOPED & SELF-SERVE ADD FIELDS -->
                             <div class="relative combo-wrapper" data-field="brand">
                                 <label class="block text-xs ap-text-muted mb-1">Brand <span class="ap-danger">*</span> <span class="ap-code opacity-80">(Domain-only)</span></label>
                                 <input id="search-brand" type="text" required placeholder="Type to search or add..." autocomplete="off"
@@ -330,7 +325,6 @@
                                 <span id="preview-journey" class="text-[11px] ap-code mt-1 block font-mono">URL code: —</span>
                             </div>
 
-                            <!-- LOCKED TAXONOMIES & FILTERED GEO/LANGUAGE -->
                             <div class="relative combo-wrapper" data-field="funnel">
                                 <label class="block text-xs ap-text-muted mb-1">Funnel <span class="ap-danger">*</span></label>
                                 <input id="search-funnel" type="text" required placeholder="Search funnel..." autocomplete="off"
@@ -398,7 +392,7 @@
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4" style="border-color: var(--border-subtle);">
                             <div>
                                 <h2 class="text-xl font-bold tracking-tight">Creative Assets <span class="ap-danger">*</span></h2>
-                                <p class="text-xs ap-text-muted">Upload/select assets or add <span class="ap-text-secondary font-medium">Custom Units</span> manually below (each gets a <code class="ap-code">ck</code> &amp; <code class="ap-code">utm_term</code>). Only check <span class="ap-text-secondary font-medium">Dynamic Creative</span> for DCO/feed-assembled ads.</p>
+                                <p class="text-xs ap-text-muted">Add <span class="ap-text-secondary font-medium">Custom Units</span> or upload assets below (each gets <code class="ap-code">ck</code> &amp; <code class="ap-code">utm_term</code>). Use <span class="ap-text-secondary font-medium">Dynamic Creative</span> only for DCO/feed-assembled ads.</p>
                             </div>
                             <label class="inline-flex items-center gap-2.5 cursor-pointer select-none ap-subtle border px-3.5 py-2.5 rounded-lg">
                                 <input id="f-dynamic-creative" type="checkbox" onchange="toggleDynamicCreative()"
@@ -408,7 +402,7 @@
                         </div>
 
                         <div id="dcoBanner" class="hidden p-3.5 rounded-lg ap-pill border text-xs" style="border-color: var(--accent);">
-                            <strong>Dynamic Creative (DCO) Enabled:</strong> Asset-level <code class="font-mono">utm_term</code> and <code class="font-mono">ck</code> keys are omitted. For custom units or rich media with fixed creative names, uncheck this box and add the custom unit name below.
+                            <strong>Dynamic Creative (DCO) Enabled:</strong> Asset-level <code class="font-mono">utm_term</code> and <code class="font-mono">ck</code> keys are omitted. For custom units or fixed creatives, uncheck this box and add the custom unit below.
                         </div>
 
                         <div id="assetUploadControls" class="space-y-4">
@@ -455,19 +449,16 @@
                             </div>
                             <span id="exampleCountBadge" class="text-xs font-mono ap-text-muted">0 URLs</span>
                         </div>
-
                         <div id="exampleUrlsList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
                     </section>
 
-                    <!-- FINAL URLS + COMMIT & EXPORT BUTTON UNDER FINAL URLS BLOCK -->
+                    <!-- FINAL URLS -->
                     <section class="ap-surface border rounded-xl p-6 space-y-4 shadow-xl">
                         <div class="border-b pb-4" style="border-color: var(--border-subtle);">
                             <h2 class="text-xl font-bold tracking-tight">Final URLs</h2>
                             <p class="text-xs ap-text-muted">Lowercase tokenized production URLs with campaign key (<code class="ap-code">k</code>) and creative key (<code class="ap-code">ck</code> when not Dynamic Creative).</p>
                         </div>
-
                         <div id="finalUrlsList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
-
                         <div class="pt-3 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--border-subtle);">
                             <p id="commitStatusMessage" class="text-xs ap-text-muted min-h-[1rem]"></p>
                             <button type="button" id="commitAndCsvBtn" onclick="commitHistoryAndExportCsv()"
@@ -478,7 +469,7 @@
                     </section>
                 </div>
 
-                <!-- CAMPAIGN HISTORY VIEW (ALL URLS) -->
+                <!-- CAMPAIGN HISTORY VIEW -->
                 <div id="view-history" class="space-y-6 hidden">
                     <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                         <div>
@@ -565,7 +556,6 @@
                         </div>
                     </div>
 
-                    <!-- Domain Alert Recipients Settings Card -->
                     <section id="domainAlertSettingsCard" class="ap-surface border rounded-xl p-6 space-y-4 shadow-xl">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style="border-color: var(--border-subtle);">
                             <div>
@@ -608,7 +598,6 @@
                         </div>
                     </section>
 
-                    <!-- LinkRot KPI Summary Strip -->
                     <div id="linkrotSummaryStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                         <div class="ap-surface border rounded-xl p-3.5">
                             <p class="text-[11px] ap-text-muted uppercase">Total Links</p>
@@ -665,9 +654,7 @@
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // Strictly isolated to activeDomain (no global fallback)
         const STRICT_DOMAIN_ONLY_FIELDS = new Set(['brand', 'product', 'subproduct', 'placement', 'objective', 'journey']);
-        // Hybrid fields: show global baseline rows (created_by_domain IS NULL) + activeDomain custom rows, and save new additions under activeDomain
         const HYBRID_DOMAIN_ADD_FIELDS = new Set(['source']);
         const DYNAMIC_ADD_FIELDS = new Set(['brand', 'source', 'product', 'subproduct', 'placement', 'objective', 'journey']);
         const LOCKED_PREPOPULATED_FIELDS = ['funnel', 'tactic', 'medium', 'region', 'lang'];
@@ -679,19 +666,9 @@
         const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         let TAXONOMY = {
-            brand: [],
-            source: [],
-            product: [],
-            subproduct: [],
-            placement: [],
-            objective: [],
-            journey: [],
-            funnel: [],
-            tactic: [],
-            medium: [],
-            region: [],
-            state: [],
-            lang: []
+            brand: [], source: [], product: [], subproduct: [], placement: [],
+            objective: [], journey: [], funnel: [], tactic: [], medium: [],
+            region: [], state: [], lang: []
         };
 
         const comboSnapshot = {};
@@ -759,11 +736,7 @@
             const countryCode = parts.length > 1 ? parts[0].trim().toLowerCase() : '';
             const cleanName = parts.length > 1 ? parts.slice(1).join('|').trim() : String(row.display_name || '').trim();
             const cleanCode = String(row.abbreviation || '').toLowerCase().replace(/^[a-z]{2}[-_]/, '');
-            return {
-                countryCode,
-                displayName: cleanName,
-                abbreviation: cleanCode
-            };
+            return { countryCode, displayName: cleanName, abbreviation: cleanCode };
         }
 
         function getStatesForSelectedCountry() {
@@ -822,9 +795,6 @@
             renderAllOutputs();
         }
 
-        // -------------------------------------------------------------------
-        // AUTHENTICATION & PASSWORD RECOVERY FLOWS
-        // -------------------------------------------------------------------
         function switchAuthMode(mode) {
             const titleEl = document.getElementById('authGateTitle');
             const subEl = document.getElementById('authGateSubtitle');
@@ -984,9 +954,6 @@
             await loadDomainHistory();
         }
 
-        // -------------------------------------------------------------------
-        // DOMAIN ALERT RECIPIENTS SETTINGS
-        // -------------------------------------------------------------------
         function renderAlertRecipientChips() {
             const container = document.getElementById('alertRecipientsChips');
             if (!container) return;
@@ -1172,8 +1139,6 @@
         }
 
         function syncStateFieldForCountry() {
-            // Default to Not Applicable (na) so national/line-level campaigns work without extra clicks;
-            // clicking into State / Province reveals both Not Applicable and all states/provinces for the selected country.
             selectStateItem('Not Applicable', 'na', false);
         }
 
@@ -1336,7 +1301,7 @@
         }
 
         async function saveDynamicVocab(field, displayName, abbreviation, createdByDomain) {
-            const targetDomain = createdByDomain || activeDomain || null;
+            const targetDomain = (createdByDomain || activeDomain || '').toLowerCase() || null;
             const { data, error } = await supabaseClient
                 .from('controlled_vocab')
                 .insert({
@@ -1468,7 +1433,7 @@
         function renderCreativeAssetsTable() {
             const container = document.getElementById('creativeAssetsTable');
             if (!uploadedCreativeAssets.length) {
-                container.innerHTML = `<div class="p-4 text-xs ap-text-muted text-center">No creative assets loaded. Upload individual files, a .zip archive, or enter an asset / custom unit name above.</div>`;
+                container.innerHTML = `<div class="p-4 text-xs ap-text-muted text-center">No creative assets loaded. Upload individual files, a .zip archive, or enter a custom unit / creative name above.</div>`;
                 return;
             }
 
