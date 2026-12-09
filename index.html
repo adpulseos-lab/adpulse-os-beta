@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AdPulse OS - Campaign Builder, History &amp; LinkRot Sentinel</title>
+    <title>AdPulse OS - Campaign Builder, History, LinkRot Sentinel &amp; GTM Code</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -196,6 +196,9 @@
                     <button type="button" onclick="switchView('linkrot')" id="nav-linkrot" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg ap-text-muted ap-hover text-left cursor-pointer">
                         LinkRot Sentinel
                     </button>
+                    <button type="button" onclick="switchView('gtm')" id="nav-gtm" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg ap-text-muted ap-hover text-left cursor-pointer">
+                        GTM Code
+                    </button>
                 </nav>
             </div>
             <div class="p-3 ap-subtle rounded-xl border text-xs ap-text-muted">
@@ -212,6 +215,7 @@
                         <button type="button" onclick="switchView('builder')" class="px-2.5 py-1 rounded ap-subtle border ap-text-secondary text-xs cursor-pointer">Builder</button>
                         <button type="button" onclick="switchView('history')" class="px-2.5 py-1 rounded ap-subtle border ap-text-secondary text-xs cursor-pointer">History</button>
                         <button type="button" onclick="switchView('linkrot')" class="px-2.5 py-1 rounded ap-subtle border ap-text-secondary text-xs cursor-pointer">LinkRot</button>
+                        <button type="button" onclick="switchView('gtm')" class="px-2.5 py-1 rounded ap-subtle border ap-text-secondary text-xs cursor-pointer">GTM Code</button>
                     </div>
                 </div>
                 <div class="flex items-center gap-4">
@@ -651,6 +655,159 @@
                         </table>
                     </div>
                 </div>
+
+                <!-- GTM CODE VIEW -->
+                <div id="view-gtm" class="space-y-6 hidden">
+                    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold tracking-tight">GTM Code</h1>
+                            <p class="text-sm ap-text-muted">
+                                Brand-specific container decoder for <span id="gtmDomainLabel" class="font-mono ap-code">—</span>. Runs pre-CMP, keeps the browser URL tokenized (<code class="ap-code">?k=&amp;ck=</code>), and pushes decoded UTMs to <code class="ap-code">dataLayer</code> and <code class="ap-code">sessionStorage</code>.
+                            </p>
+                        </div>
+                        <button type="button" onclick="loadTaxonomyFromSupabase()"
+                            class="px-3.5 py-2 rounded-lg ap-surface ap-hover border ap-text-secondary text-xs font-medium cursor-pointer" style="border-color: var(--border-strong);">
+                            ↻ Refresh Domain Brands
+                        </button>
+                    </div>
+
+                    <!-- Brand Selector Card -->
+                    <section class="ap-surface border rounded-xl p-6 space-y-5 shadow-xl">
+                        <div class="border-b pb-4" style="border-color: var(--border-subtle);">
+                            <h2 class="text-lg font-bold tracking-tight">1. Select Brand for GTM Container</h2>
+                            <p class="text-xs ap-text-muted mt-0.5">
+                                Only brands registered to your email domain (<span id="gtmDomainInline" class="font-mono ap-code">—</span>) are listed. Deploy one dedicated snippet per brand GTM container so keys from other brands are rejected.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                            <div>
+                                <label for="gtmBrandSelect" class="block text-xs ap-text-muted mb-1">
+                                    Domain Brand <span class="ap-danger">*</span>
+                                </label>
+                                <select id="gtmBrandSelect" onchange="renderGtmCodePage()"
+                                    class="w-full ap-input border rounded-lg px-3 py-2.5 text-sm">
+                                    <option value="">Loading domain brands...</option>
+                                </select>
+                            </div>
+
+                            <div class="p-3 rounded-lg ap-subtle border flex items-center justify-between gap-3">
+                                <div>
+                                    <p class="text-[11px] ap-text-muted uppercase">Container Brand Prefix</p>
+                                    <p id="gtmSelectedBrandCode" class="font-mono text-sm ap-code mt-0.5">—</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-[11px] ap-text-muted uppercase">Domain Scope</p>
+                                    <p id="gtmSelectedDomainScope" class="font-mono text-xs ap-text-secondary mt-0.5">—</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="gtmNoBrandsNotice" class="hidden p-4 rounded-xl ap-subtle border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--warn-fg);">
+                            <span class="ap-warn">No brands exist yet for <strong class="font-mono" id="gtmEmptyDomainText">—</strong>. Add a brand in Campaign Builder first to generate its GTM container script.</span>
+                            <button type="button" onclick="switchView('builder')"
+                                class="px-3.5 py-2 rounded-lg ap-accent-btn font-semibold text-xs cursor-pointer shrink-0">
+                                Go to Campaign Builder →
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Generated Container Script -->
+                    <section class="ap-surface border rounded-xl p-6 space-y-4 shadow-xl">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style="border-color: var(--border-subtle);">
+                            <div>
+                                <h2 class="text-lg font-bold tracking-tight">2. Custom HTML Tag Script (Pre-CMP Decoder)</h2>
+                                <p class="text-xs ap-text-muted mt-0.5">
+                                    Decodes <code class="ap-code">k</code> &amp; <code class="ap-code">ck</code> without altering <code class="ap-code">window.location</code>, caches values in <code class="ap-code">sessionStorage</code>, and pushes <code class="ap-code">adpulse_utm_decoded</code> to <code class="ap-code">dataLayer</code>.
+                                </p>
+                            </div>
+                            <button type="button" id="copyGtmSnippetBtn" onclick="copyGtmSnippet()"
+                                class="px-4 py-2 rounded-lg ap-accent-btn font-semibold text-xs cursor-pointer shrink-0">
+                                Copy GTM Container Code
+                            </button>
+                        </div>
+
+                        <pre id="gtmSnippetCode" class="p-4 rounded-xl ap-subtle border font-mono text-xs ap-code overflow-x-auto leading-relaxed select-all"></pre>
+                    </section>
+
+                    <!-- Implementation Instructions -->
+                    <section class="ap-surface border rounded-xl p-6 space-y-6 shadow-xl">
+                        <div class="border-b pb-4" style="border-color: var(--border-subtle);">
+                            <h2 class="text-lg font-bold tracking-tight">3. What to Implement, Where &amp; How</h2>
+                            <p class="text-xs ap-text-muted mt-0.5">
+                                Follow these four steps inside the Google Tag Manager container dedicated to the selected brand.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Step A -->
+                            <div class="p-4 rounded-xl ap-subtle border space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded font-mono text-xs ap-pill font-bold">Step 1</span>
+                                    <h3 class="text-sm font-bold">Create the Custom HTML Tag</h3>
+                                </div>
+                                <ul class="text-xs ap-text-secondary space-y-1.5 list-disc pl-4">
+                                    <li>Open the <strong>brand-specific GTM Web container</strong>.</li>
+                                    <li>Go to <strong>Tags → New → Tag Configuration → Custom HTML</strong>.</li>
+                                    <li>Name it <code class="font-mono ap-code">AdPulse - Campaign Key Decoder</code> and paste the exact script above.</li>
+                                    <li>Enable <strong>Support document.write</strong>: leave <strong>unchecked</strong>.</li>
+                                </ul>
+                            </div>
+
+                            <!-- Step B -->
+                            <div class="p-4 rounded-xl ap-subtle border space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded font-mono text-xs ap-pill font-bold">Step 2</span>
+                                    <h3 class="text-sm font-bold">Bypass CMP / Run Pre-Consent</h3>
+                                </div>
+                                <ul class="text-xs ap-text-secondary space-y-1.5 list-disc pl-4">
+                                    <li>Under <strong>Triggering</strong>, select <strong>Consent Initialization - All Pages</strong> (fires before CMP banners and marketing tags).</li>
+                                    <li>Expand <strong>Advanced Settings → Consent Settings</strong> on the tag.</li>
+                                    <li>Select <strong>No additional consent required</strong> (this decoder only reads URL keys and writes to in-memory <code class="font-mono">dataLayer</code> / first-party <code class="font-mono">sessionStorage</code> without setting cookies).</li>
+                                </ul>
+                            </div>
+
+                            <!-- Step C -->
+                            <div class="p-4 rounded-xl ap-subtle border space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded font-mono text-xs ap-pill font-bold">Step 3</span>
+                                    <h3 class="text-sm font-bold">Create 5 Data Layer Variables</h3>
+                                </div>
+                                <p class="text-xs ap-text-muted">In <strong>Variables → User-Defined Variables → New → Data Layer Variable</strong> (Version 2), create:</p>
+                                <div class="overflow-x-auto pt-1">
+                                    <table class="w-full text-left text-[11px] font-mono">
+                                        <thead>
+                                            <tr class="border-b ap-text-muted" style="border-color: var(--border-subtle);">
+                                                <th class="py-1 pr-2">GTM Variable Name</th>
+                                                <th class="py-1">Data Layer Variable Name</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y ap-code" style="border-color: var(--border-subtle);">
+                                            <tr><td class="py-1 pr-2 ap-text-secondary">dlv - adpulse.utm_source</td><td class="py-1">adpulse.utm_source</td></tr>
+                                            <tr><td class="py-1 pr-2 ap-text-secondary">dlv - adpulse.utm_medium</td><td class="py-1">adpulse.utm_medium</td></tr>
+                                            <tr><td class="py-1 pr-2 ap-text-secondary">dlv - adpulse.utm_campaign</td><td class="py-1">adpulse.utm_campaign</td></tr>
+                                            <tr><td class="py-1 pr-2 ap-text-secondary">dlv - adpulse.utm_content</td><td class="py-1">adpulse.utm_content</td></tr>
+                                            <tr><td class="py-1 pr-2 ap-text-secondary">dlv - adpulse.utm_term</td><td class="py-1">adpulse.utm_term</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Step D -->
+                            <div class="p-4 rounded-xl ap-subtle border space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded font-mono text-xs ap-pill font-bold">Step 4</span>
+                                    <h3 class="text-sm font-bold">Wire GA4 &amp; Server-Side GTM (sGTM)</h3>
+                                </div>
+                                <ul class="text-xs ap-text-secondary space-y-1.5 list-disc pl-4">
+                                    <li><strong>Keep URL Hidden:</strong> Do not rewrite <code class="font-mono">location.href</code>. Instead, map the 5 <code class="font-mono">dlv - adpulse.*</code> variables directly into your <strong>Google Tag / GA4 Event Settings</strong> fields (<code class="font-mono">campaign_source</code>, <code class="font-mono">campaign_medium</code>, <code class="font-mono">campaign_name</code>, <code class="font-mono">campaign_content</code>, <code class="font-mono">campaign_term</code>).</li>
+                                    <li><strong>Fire Dependent Tags Safely:</strong> Trigger consent-gated analytics/ad tags on Custom Event <code class="font-mono ap-code">adpulse_utm_decoded</code> (or read <code class="font-mono">window.__adpulseUtm</code> once CMP grants consent).</li>
+                                    <li><strong>Server-Side GTM (sGTM):</strong> Either forward the 5 decoded event parameters from Web GTM into your sGTM transport URL, or call <code class="font-mono ap-code">GET /functions/v1/decode-campaign-key?domain=...&amp;brand=...&amp;k=...&amp;ck=...</code> directly from an sGTM Custom Variable / Client using incoming <code class="font-mono">page_location</code> query parameters.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+                </div>
             </div>
         </main>
     </div>
@@ -659,6 +816,7 @@
         const SUPABASE_URL = 'https://stouegbesuceggnegeie.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_QUglOE6uDThXZRZ48kEPhA_ifXTfUok';
         const LINKROT_FUNCTION_NAME = 'linkrot-sentinel-index-ts';
+        const DECODE_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/decode-campaign-key`;
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -930,6 +1088,7 @@
                 }
             }
 
+            populateGtmBrandDropdown();
             renderAllOutputs();
         }
 
@@ -1081,6 +1240,8 @@
             document.getElementById('headerUserEmail').textContent = user.email;
             document.getElementById('sidebarDomain').textContent = activeDomain;
             document.getElementById('builderDomainInline').textContent = activeDomain;
+            document.getElementById('gtmDomainLabel').textContent = activeDomain;
+            document.getElementById('gtmDomainInline').textContent = activeDomain;
             document.getElementById('alertSettingsDomainBadge').textContent = activeDomain || '—';
             document.getElementById('authGate').classList.add('hidden');
             document.getElementById('appShell').classList.remove('hidden');
@@ -1273,6 +1434,7 @@
             });
 
             syncStateFieldForCountry();
+            populateGtmBrandDropdown();
             statusEl.textContent = `Loaded ${(data || []).length} vocab rows • Domain: ${activeDomain}`;
             renderAllOutputs();
         }
@@ -1464,6 +1626,7 @@
             }
 
             TAXONOMY[field].unshift(data);
+            if (field === 'brand') populateGtmBrandDropdown();
             selectComboItem(field, data.display_name, String(data.abbreviation || '').toLowerCase(), true);
         }
 
@@ -1759,6 +1922,160 @@
             } catch {
                 alert('Copy failed — please copy manually.');
             }
+        }
+
+        /* =========================================================
+           GTM CODE PAGE LOGIC (DOMAIN BRAND DROPDOWN + SNIPPET)
+           ========================================================= */
+        function populateGtmBrandDropdown() {
+            const selectEl = document.getElementById('gtmBrandSelect');
+            const emptyNoticeEl = document.getElementById('gtmNoBrandsNotice');
+            const emptyDomainEl = document.getElementById('gtmEmptyDomainText');
+            if (!selectEl) return;
+
+            const domainBrands = [...(TAXONOMY.brand || [])].sort((a, b) =>
+                String(a.display_name || '').localeCompare(String(b.display_name || ''))
+            );
+
+            if (emptyDomainEl) emptyDomainEl.textContent = activeDomain || '—';
+
+            if (!domainBrands.length) {
+                selectEl.innerHTML = `<option value="">No brands found for ${escapeHtml(activeDomain || 'your domain')}</option>`;
+                if (emptyNoticeEl) emptyNoticeEl.classList.remove('hidden');
+                renderGtmCodePage();
+                return;
+            }
+
+            if (emptyNoticeEl) emptyNoticeEl.classList.add('hidden');
+            const previousVal = selectEl.value;
+
+            selectEl.innerHTML = domainBrands.map(b => {
+                const code = String(b.abbreviation || '').toLowerCase();
+                return `<option value="${escapeHtml(code)}">${escapeHtml(b.display_name)} (${escapeHtml(code)})</option>`;
+            }).join('');
+
+            if (previousVal && domainBrands.some(b => String(b.abbreviation || '').toLowerCase() === previousVal)) {
+                selectEl.value = previousVal;
+            }
+
+            renderGtmCodePage();
+        }
+
+        function buildGtmContainerSnippet(domain, brandCode, brandDisplayName) {
+            const safeDomain = domain || 'your-domain.com';
+            const safeBrand = brandCode || 'brnd';
+            const safeLabel = brandDisplayName || 'Selected Brand';
+
+            return `<script>
+(function () {
+  // AdPulse OS — Brand-Scoped Pre-CMP Campaign Key Decoder
+  // Container Brand: ${safeLabel} (${safeBrand}) | Domain: ${safeDomain}
+  var OWNER_DOMAIN = ${JSON.stringify(safeDomain)};
+  var EXPECTED_BRAND = ${JSON.stringify(safeBrand)};
+  var ENDPOINT = ${JSON.stringify(DECODE_FUNCTION_URL)};
+  var STORAGE_KEY = 'adpulse_utm_' + EXPECTED_BRAND;
+
+  window.dataLayer = window.dataLayer || [];
+
+  function publishToGtm(payload, fromCache) {
+    window.__adpulseUtm = payload;
+    window.dataLayer.push({
+      event: 'adpulse_utm_decoded',
+      adpulse_from_cache: !!fromCache,
+      adpulse: {
+        brand: EXPECTED_BRAND,
+        k: payload.k || '',
+        ck: payload.ck || '',
+        utm_source: payload.utm_source || '',
+        utm_medium: payload.utm_medium || '',
+        utm_campaign: payload.utm_campaign || '',
+        utm_content: payload.utm_content || '',
+        utm_term: payload.utm_term || ''
+      }
+    });
+  }
+
+  // 1. Parse ?k= and ?ck= without mutating window.location (keeps URL hidden)
+  var params = new URLSearchParams(window.location.search || '');
+  var k = (params.get('k') || '').trim().toLowerCase();
+  var ck = (params.get('ck') || '').trim().toLowerCase();
+
+  // 2. If no key is on the current landing URL, re-hydrate from sessionStorage
+  if (!k) {
+    try {
+      var cachedRaw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (cachedRaw) {
+        var cached = JSON.parse(cachedRaw);
+        if (cached && cached.utm_source) {
+          publishToGtm(cached, true);
+        }
+      }
+    } catch (e) {}
+    return;
+  }
+
+  // 3. Enforce strict brand-per-GTM-container isolation
+  if (k.indexOf(EXPECTED_BRAND + '-') !== 0) {
+    return;
+  }
+
+  // 4. Decode key server-side (pre-CMP, cookie-free, keeps URL hidden)
+  var queryUrl = ENDPOINT
+    + '?domain=' + encodeURIComponent(OWNER_DOMAIN)
+    + '&brand=' + encodeURIComponent(EXPECTED_BRAND)
+    + '&k=' + encodeURIComponent(k)
+    + (ck ? '&ck=' + encodeURIComponent(ck) : '');
+
+  fetch(queryUrl, { method: 'GET', credentials: 'omit', keepalive: true })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data || !data.found) return;
+      var decoded = {
+        k: k,
+        ck: ck,
+        utm_source: data.utm_source || '',
+        utm_medium: data.utm_medium || '',
+        utm_campaign: data.utm_campaign || '',
+        utm_content: data.utm_content || '',
+        utm_term: data.utm_term || ''
+      };
+      try {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(decoded));
+      } catch (e) {}
+      publishToGtm(decoded, false);
+    })
+    .catch(function () {});
+})();
+<\/script>`;
+        }
+
+        function renderGtmCodePage() {
+            const selectEl = document.getElementById('gtmBrandSelect');
+            const codeBadgeEl = document.getElementById('gtmSelectedBrandCode');
+            const scopeBadgeEl = document.getElementById('gtmSelectedDomainScope');
+            const snippetEl = document.getElementById('gtmSnippetCode');
+            if (!selectEl || !snippetEl) return;
+
+            const selectedCode = (selectEl.value || '').trim().toLowerCase();
+            const brandObj = (TAXONOMY.brand || []).find(
+                b => String(b.abbreviation || '').toLowerCase() === selectedCode
+            );
+
+            if (codeBadgeEl) codeBadgeEl.textContent = selectedCode || '—';
+            if (scopeBadgeEl) scopeBadgeEl.textContent = activeDomain || '—';
+
+            snippetEl.textContent = buildGtmContainerSnippet(
+                activeDomain,
+                selectedCode,
+                brandObj ? brandObj.display_name : ''
+            );
+        }
+
+        async function copyGtmSnippet() {
+            const snippetEl = document.getElementById('gtmSnippetCode');
+            const btnEl = document.getElementById('copyGtmSnippetBtn');
+            if (!snippetEl || !btnEl) return;
+            await copyText(snippetEl.textContent || '', btnEl);
         }
 
         function validateMandatoryInputs() {
@@ -2137,8 +2454,9 @@
         }
 
         function switchView(viewName) {
-            ['builder', 'history', 'linkrot'].forEach(v => {
-                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+            ['builder', 'history', 'linkrot', 'gtm'].forEach(v => {
+                const viewEl = document.getElementById(`view-${v}`);
+                if (viewEl) viewEl.classList.toggle('hidden', v !== viewName);
                 const nav = document.getElementById(`nav-${v}`);
                 if (nav) {
                     nav.className = v === viewName
@@ -2150,7 +2468,8 @@
             const labels = {
                 builder: 'Campaign builder',
                 history: 'Campaign History',
-                linkrot: 'LinkRot Sentinel'
+                linkrot: 'LinkRot Sentinel',
+                gtm: 'GTM Code'
             };
             document.getElementById('breadcrumb-current').textContent = labels[viewName] || 'Campaign builder';
 
@@ -2159,6 +2478,8 @@
                 if (viewName === 'linkrot') {
                     loadDomainAlertSettings();
                 }
+            } else if (viewName === 'gtm') {
+                populateGtmBrandDropdown();
             }
         }
 
