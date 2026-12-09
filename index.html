@@ -1765,114 +1765,136 @@
             }).join('');
         }
 
-        function buildGeneratedRecords() {
-            const workspace = (document.getElementById('f-workspace').value || '').trim();
-            const workspaceCode = workspace ? abbreviate4PlusDigits(workspace).toLowerCase() : '';
-            const rawDest = (document.getElementById('f-dest').value || '').trim().toLowerCase() || 'https://example.com/landing';
-            const normalizedDest = (/^https?:\/\//i.test(rawDest) ? rawDest : `https://${rawDest}`).toLowerCase();
+        function getAbbreviatedEmailDomain(domain) {
+    const cleanDomain = String(domain || '').trim().toLowerCase();
+    const domainRoot = cleanDomain.split('.')[0] || cleanDomain;
+    return (abbreviate4PlusDigits(domainRoot) || 'dom').toLowerCase();
+}
 
-            const brand = getFieldCode('brand');
-            const src = getFieldCode('source');
-            const product = getFieldCode('product');
-            const subproduct = getFieldCode('subproduct');
-            const placement = getFieldCode('placement');
-            const obj = getFieldCode('objective');
-            const journey = getFieldCode('journey');
-            const funnel = getFieldCode('funnel');
-            const tactic = getFieldCode('tactic');
-            const medium = getFieldCode('medium');
-            const region = getFieldCode('region');
-            const state = getFieldCode('state') || 'na';
-            const lang = getFieldCode('lang');
-            const isDco = document.getElementById('f-dynamic-creative').checked;
+function buildGeneratedRecords() {
+    const workspace = (document.getElementById('f-workspace').value || '').trim();
+    const workspaceCode = workspace ? abbreviate4PlusDigits(workspace).toLowerCase() : '';
+    const rawDest = (document.getElementById('f-dest').value || '').trim().toLowerCase() || 'https://example.com/landing';
+    const normalizedDest = (/^https?:\/\//i.test(rawDest) ? rawDest : `https://${rawDest}`).toLowerCase();
 
-            const hashSource = `${activeDomain}|${brand}|${workspaceCode}|${src}|${medium}|${product}|${subproduct}|${placement}|${funnel}|${obj}|${tactic}|${journey}|${region}|${state}|${lang}`;
-            let hash = 0;
-            for (let i = 0; i < hashSource.length; i++) {
-                hash = ((hash << 5) - hash) + hashSource.charCodeAt(i);
-                hash |= 0;
-            }
-            const baseHash = Math.abs(hash).toString(36).toLowerCase();
-            const k = `${brand ? `${brand}-` : ''}${baseHash}`;
+    const domainAbbr = getAbbreviatedEmailDomain(activeDomain);
+    const brand = getFieldCode('brand');
+    const src = getFieldCode('source');
+    const product = getFieldCode('product');
+    const subproduct = getFieldCode('subproduct');
+    const placement = getFieldCode('placement');
+    const obj = getFieldCode('objective');
+    const journey = getFieldCode('journey');
+    const funnel = getFieldCode('funnel');
+    const tactic = getFieldCode('tactic');
+    const medium = getFieldCode('medium');
+    const region = getFieldCode('region');
+    const state = getFieldCode('state') || 'na';
+    const lang = getFieldCode('lang');
+    const isDco = document.getElementById('f-dynamic-creative').checked;
 
-            const campaignSlug = [brand, funnel, obj, tactic, journey, product, subproduct, placement, region, state, lang]
-                .filter(Boolean)
-                .join('-')
-                .toLowerCase();
+    const hashSource = `${activeDomain}|${brand}|${workspaceCode}|${src}|${medium}|${product}|${subproduct}|${placement}|${funnel}|${obj}|${tactic}|${journey}|${region}|${state}|${lang}`;
+    let hash = 0;
+    for (let i = 0; i < hashSource.length; i++) {
+        hash = ((hash << 5) - hash) + hashSource.charCodeAt(i);
+        hash |= 0;
+    }
+    const baseHash = Math.abs(hash).toString(36).toLowerCase();
+    const k = `${domainAbbr}-${brand || 'brnd'}-${baseHash}`;
 
-            let targets = [];
-            if (isDco) {
-                targets = [{ creativeName: 'dynamic creative (dco)', ck: 'dco', isDynamic: true, isPreviewOnly: false }];
-            } else {
-                const selected = uploadedCreativeAssets.filter(a => a.selected);
-                if (selected.length) {
-                    targets = selected.map((a, idx) => ({
-                        creativeName: (a.creativeName || `asset_${idx + 1}`).toLowerCase(),
-                        ck: (abbreviate4PlusDigits(a.creativeName) || `crtv${idx + 1}`).toLowerCase(),
-                        isDynamic: false,
-                        isPreviewOnly: false
-                    }));
-                } else {
-                    targets = [{ creativeName: 'campaign preview (select asset or dynamic creative)', ck: 'prvw', isDynamic: false, isPreviewOnly: true }];
-                }
-            }
+    const utmSource = [domainAbbr, src, funnel].join('-').toLowerCase();
+    const utmMedium = String(medium || '').trim().toLowerCase();
+    const utmCampaign = [
+        funnel,
+        obj,
+        tactic,
+        journey,
+        product,
+        subproduct,
+        region,
+        state,
+        lang,
+        placement
+    ].map(v => String(v || '').trim().toLowerCase()).join('-');
+    const utmContent = workspaceCode;
 
-            return targets.map(target => {
-                let exampleUtmUrl = normalizedDest;
-                let finalKeyedUrl = normalizedDest;
-
-                try {
-                    const utmObj = new URL(normalizedDest);
-                    if (src) utmObj.searchParams.set('utm_source', src);
-                    if (medium) utmObj.searchParams.set('utm_medium', medium);
-                    if (campaignSlug) utmObj.searchParams.set('utm_campaign', campaignSlug);
-                    if (workspaceCode) utmObj.searchParams.set('utm_content', workspaceCode);
-                    if (!target.isDynamic) {
-                        utmObj.searchParams.set('utm_term', target.ck);
-                    }
-                    exampleUtmUrl = utmObj.toString().toLowerCase();
-
-                    const keyObj = new URL(normalizedDest);
-                    keyObj.searchParams.set('k', k);
-                    if (!target.isDynamic) {
-                        keyObj.searchParams.set('ck', target.ck);
-                    }
-                    finalKeyedUrl = keyObj.toString().toLowerCase();
-                } catch {
-                    const sep = normalizedDest.includes('?') ? '&' : '?';
-                    finalKeyedUrl = (target.isDynamic
-                        ? `${normalizedDest}${sep}k=${k}`
-                        : `${normalizedDest}${sep}k=${k}&ck=${target.ck}`).toLowerCase();
-                }
-
+    let targets = [];
+    if (isDco) {
+        targets = [{ creativeName: 'dynamic creative (dco)', ck: 'dco', isDynamic: true, isPreviewOnly: false }];
+    } else {
+        const selected = uploadedCreativeAssets.filter(a => a.selected);
+        if (selected.length) {
+            targets = selected.map((a, idx) => {
+                const rawCreativeName = String(a.creativeName || `asset_${idx + 1}`).toLowerCase();
                 return {
-                    owner_domain: activeDomain,
-                    created_by_email: activeUser ? activeUser.email.toLowerCase() : '',
-                    campaign_workspace: workspace,
-                    url_key: k,
-                    creative_key: target.ck,
-                    destination_url: normalizedDest,
-                    final_shortened_url: finalKeyedUrl,
-                    full_utm_url: exampleUtmUrl,
-                    brand,
-                    source: src,
-                    product,
-                    subproduct,
-                    placement,
-                    funnel,
-                    objective: obj,
-                    tactic,
-                    journey,
-                    medium,
-                    region,
-                    state_province: state,
-                    language: lang,
-                    creative_name: target.creativeName,
-                    is_dynamic_creative: target.isDynamic,
-                    _isPreviewOnly: target.isPreviewOnly
+                    creativeName: rawCreativeName,
+                    ck: (abbreviate4PlusDigits(rawCreativeName) || `crtv${idx + 1}`).toLowerCase(),
+                    isDynamic: false,
+                    isPreviewOnly: false
                 };
             });
+        } else {
+            targets = [{ creativeName: 'campaign preview (select asset or dynamic creative)', ck: 'prvw', isDynamic: false, isPreviewOnly: true }];
         }
+    }
+
+    return targets.map(target => {
+        const utmTerm = target.isDynamic ? '' : String(target.creativeName || '').toLowerCase();
+        let exampleUtmUrl = normalizedDest;
+        let finalKeyedUrl = normalizedDest;
+
+        try {
+            const utmObj = new URL(normalizedDest);
+            utmObj.searchParams.set('utm_source', utmSource);
+            utmObj.searchParams.set('utm_medium', utmMedium);
+            utmObj.searchParams.set('utm_campaign', utmCampaign);
+            utmObj.searchParams.set('utm_content', utmContent);
+            if (!target.isDynamic) {
+                utmObj.searchParams.set('utm_term', utmTerm);
+            }
+            exampleUtmUrl = utmObj.toString().toLowerCase();
+
+            const keyObj = new URL(normalizedDest);
+            keyObj.searchParams.set('k', k);
+            if (!target.isDynamic) {
+                keyObj.searchParams.set('ck', target.ck);
+            }
+            finalKeyedUrl = keyObj.toString().toLowerCase();
+        } catch {
+            const sep = normalizedDest.includes('?') ? '&' : '?';
+            finalKeyedUrl = (target.isDynamic
+                ? `${normalizedDest}${sep}k=${k}`
+                : `${normalizedDest}${sep}k=${k}&ck=${target.ck}`).toLowerCase();
+        }
+
+        return {
+            owner_domain: activeDomain,
+            created_by_email: activeUser ? activeUser.email.toLowerCase() : '',
+            campaign_workspace: workspace,
+            url_key: k,
+            creative_key: target.ck,
+            destination_url: normalizedDest,
+            final_shortened_url: finalKeyedUrl,
+            full_utm_url: exampleUtmUrl,
+            brand,
+            source: src,
+            product,
+            subproduct,
+            placement,
+            funnel,
+            objective: obj,
+            tactic,
+            journey,
+            medium,
+            region,
+            state_province: state,
+            language: lang,
+            creative_name: target.creativeName,
+            is_dynamic_creative: target.isDynamic,
+            _isPreviewOnly: target.isPreviewOnly
+        };
+    });
+}
 
         function renderAllOutputs() {
             const records = buildGeneratedRecords();
@@ -1961,16 +1983,14 @@
             renderGtmCodePage();
         }
 
-        function buildGtmContainerSnippet(domain, brandCode, brandDisplayName) {
-            const safeDomain = domain || 'your-domain.com';
-            const safeBrand = brandCode || 'brnd';
-            const safeLabel = brandDisplayName || 'Selected Brand';
+function buildGtmContainerSnippet(_domain, brandCode, brandDisplayName) {
+  const safeBrand = brandCode || 'brnd';
+  const safeLabel = brandDisplayName || 'Selected Brand';
 
-            return `<script>
+  return `<script>
 (function () {
   // AdPulse OS — Brand-Scoped Pre-CMP Campaign Key Decoder
-  // Container Brand: ${safeLabel} (${safeBrand}) | Domain: ${safeDomain}
-  var OWNER_DOMAIN = ${JSON.stringify(safeDomain)};
+  // Container Brand: ${safeLabel} (${safeBrand})
   var EXPECTED_BRAND = ${JSON.stringify(safeBrand)};
   var ENDPOINT = ${JSON.stringify(DECODE_FUNCTION_URL)};
   var STORAGE_KEY = 'adpulse_utm_' + EXPECTED_BRAND;
@@ -2021,8 +2041,7 @@
 
   // 4. Decode key server-side (pre-CMP, cookie-free, keeps URL hidden)
   var queryUrl = ENDPOINT
-    + '?domain=' + encodeURIComponent(OWNER_DOMAIN)
-    + '&brand=' + encodeURIComponent(EXPECTED_BRAND)
+    + '?brand=' + encodeURIComponent(EXPECTED_BRAND)
     + '&k=' + encodeURIComponent(k)
     + (ck ? '&ck=' + encodeURIComponent(ck) : '');
 
@@ -2047,7 +2066,8 @@
     .catch(function () {});
 })();
 <\/script>`;
-        }
+}
+
 
         function renderGtmCodePage() {
             const selectEl = document.getElementById('gtmBrandSelect');
